@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Проверка безопасности</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      background: #f2f4f8;
+      padding: 16px;
+      color: #222;
+      transition: background 0.5s ease;
+    }
+
+    body.love-mode {
+      background: linear-gradient(135deg, #ffe6ee 0%, #ffc2d6 100%);
+    }
+
+    /* Виджет "Я не робот" */
+    .recaptcha-box {
+      background: #f9f9f9;
+      border: 1px solid #d3d3d3;
+      border-radius: 4px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+      padding: 16px 20px;
+      width: 100%;
+      max-width: 320px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      user-select: none;
+    }
+
+    .checkbox-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+    }
+
+    .checkbox {
+      width: 28px;
+      height: 28px;
+      border: 2px solid #c1c1c1;
+      border-radius: 3px;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.2s;
+    }
+
+    .checkbox:hover {
+      border-color: #4a90e2;
+    }
+
+    .spinner {
+      width: 20px;
+      height: 20px;
+      border: 3px solid #e0e0e0;
+      border-top-color: #4a90e2;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      display: none;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .label-text {
+      font-size: 15px;
+      font-weight: 500;
+      color: #222;
+    }
+
+    .logo-side {
+      text-align: center;
+      font-size: 10px;
+      color: #777;
+      line-height: 1.3;
+    }
+
+    .logo-icon {
+      font-size: 24px;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    /* Окно сетки 3x3 */
+    .modal {
+      display: none;
+      background: #fff;
+      border: 1px solid #ccc;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+      width: 100%;
+      max-width: 380px;
+      padding: 10px;
+      border-radius: 4px;
+      animation: fadeIn 0.25s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .modal-header {
+      background: #4a90e2;
+      color: #fff;
+      padding: 18px 16px;
+      margin-bottom: 10px;
+      border-radius: 2px;
+      transition: background 0.3s ease;
+    }
+
+    .modal-header.pink {
+      background: linear-gradient(135deg, #ff4d88, #d6336c);
+    }
+
+    .modal-header .small {
+      font-size: 13px;
+      opacity: 0.95;
+      margin-bottom: 4px;
+    }
+
+    .modal-header .title {
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .modal-header .sub {
+      font-size: 12px;
+      margin-top: 6px;
+      opacity: 0.9;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .tile {
+      aspect-ratio: 1 / 1;
+      background: #f0f3f8;
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      border: 3px solid transparent;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+      padding: 6px;
+      text-align: center;
+    }
+
+    .tile:active {
+      transform: scale(0.95);
+    }
+
+    .tile.selected {
+      border-color: #4a90e2;
+      transform: scale(0.93);
+    }
+
+    .tile.selected.pink-border {
+      border-color: #ff3377;
+    }
+
+    .tile .check-badge {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      width: 22px;
+      height: 22px;
+      background: #4a90e2;
+      color: #fff;
+      border-radius: 50%;
+      font-size: 13px;
+      font-weight: bold;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .tile.selected .check-badge {
+      display: flex;
+    }
+
+    .tile.selected.pink-border .check-badge {
+      background: #ff3377;
+    }
+
+    .tile-emoji {
+      font-size: 32px;
+      margin-bottom: 4px;
+    }
+
+    .tile-text {
+      font-size: 11px;
+      font-weight: 600;
+      color: #444;
+      line-height: 1.2;
+    }
+
+    .tile img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      position: absolute;
+      inset: 0;
+    }
+
+    .error-msg {
+      color: #d93025;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      min-height: 20px;
+      margin-bottom: 10px;
+      padding: 0 6px;
+    }
+
+    .shake {
+      animation: shake 0.35s ease;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      50% { transform: translateX(6px); }
+      75% { transform: translateX(-4px); }
+    }
+
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid #eee;
+      padding-top: 10px;
+    }
+
+    .footer-icons {
+      font-size: 18px;
+      color: #777;
+      letter-spacing: 6px;
+      padding-left: 6px;
+    }
+
+    .btn-verify {
+      background: #4a90e2;
+      color: #fff;
+      border: none;
+      border-radius: 3px;
+      padding: 10px 22px;
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-verify:hover {
+      background: #357abd;
+    }
+
+    .btn-verify.pink {
+      background: #ff3377;
+    }
+
+    /* Финальная карточка */
+    .final-card {
+      display: none;
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 26px;
+      padding: 36px 26px;
+      max-width: 400px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(214, 51, 108, 0.22);
+      animation: fadeIn 0.4s ease;
+      position: relative;
+      z-index: 2;
+    }
+
+    .final-card h1 {
+      font-size: 25px;
+      color: #d6336c;
+      margin: 14px 0 10px;
+    }
+
+    .final-card p {
+      font-size: 16px;
+      color: #5a2a3c;
+      line-height: 1.5;
+      margin-bottom: 22px;
+    }
+
+    .btn-love {
+      background: linear-gradient(135deg, #ff4d88, #e6195c);
+      color: #fff;
+      border: none;
+      border-radius: 50px;
+      padding: 14px 28px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(230, 25, 92, 0.35);
+    }
+
+    .heart {
+      position: fixed;
+      bottom: -30px;
+      pointer-events: none;
+      z-index: 1;
+      animation: floatUp linear forwards;
+    }
+
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(0.8); opacity: 1; }
+      100% { transform: translateY(-110vh) rotate(360deg) scale(1.3); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Шаг 1: Фейковая капча -->
+  <div class="recaptcha-box" id="step-1">
+    <div class="checkbox-wrap" onclick="startCheck()">
+      <div class="checkbox" id="checkbox">
+        <div class="spinner" id="spinner"></div>
+      </div>
+      <span class="label-text">Я не робот</span>
+    </div>
+    <div class="logo-side">
+      <span class="logo-icon">🛡️</span>
+      LoveCAPTCHA<br>Проверка чувств
+    </div>
+  </div>
+
+  <!-- Шаг 2 и 3: Сетка 3x3 -->
+  <div class="modal" id="step-2">
+    <div class="modal-header" id="modal-header">
+      <div class="small" id="task-sub-top">Выберите все квадраты, где есть</div>
+      <div class="title" id="task-title">причина, почему ты меня любишь</div>
+      <div class="sub" id="task-sub-bottom">Нажмите «Подтвердить», когда закончите</div>
+    </div>
+
+    <div class="grid" id="grid"></div>
+    <div class="error-msg" id="error-msg"></div>
+
+    <div class="modal-footer">
+      <div class="footer-icons">↻ 🎧 ⓘ</div>
+      <button class="btn-verify" id="btn-verify" onclick="verifyStep()">Подтвердить</button>
+    </div>
+  </div>
+
+  <!-- Финал -->
+  <div class="final-card" id="step-final">
+    <div style="font-size: 60px;">🥰👑💖</div>
+    <h1>Проверка пройдена!</h1>
+    <p>Подтверждено на 100%: ты не робот, ты <b>мой любимый котенок</b> с идеальным вкусом ✨🐾</p>
+    <button class="btn-love" onclick="spawnHearts(25)">Отправить поцелуйчик 💋</button>
+  </div>
+
+  <script>
+    let currentStage = 1; // 1 = причины любви, 2 = самая красивая девушка
+    let attempts = 0;
+
+    // Если хочешь вставить свои фото на финальный этап, просто укажи ссылки на них в массиве photoUrls ниже:
+    // Например: ["photo1.jpg", "photo2.jpg", ...] — если оставить пустым, будут милые королевские стикеры
+    const photoUrls = [];
+
+    const reasons = [
+      { emoji: "😍", text: "Моя улыбка" },
+      { emoji: "👑", text: "Мой характер" },
+      { emoji: "🥺", text: "Мои глазки" },
+      { emoji: "💋", text: "Мои поцелуи" },
+      { emoji: "🐾", text: "Я твой котенок" },
+      { emoji: "✨", text: "Я всегда права" },
+      { emoji: "🍕", text: "Вкусно кушаю" },
+      { emoji: "🤗", text: "Мои обнимашки" },
+      { emoji: "❤️", text: "Просто потому что" }
+    ];
+
+    const queenTiles = [
+      { emoji: "👸🏻", text: "Я (утром)" },
+      { emoji: "💃🏻", text: "Я (нарядная)" },
+      { emoji: "🥰", text: "Я (милая)" },
+      { emoji: "👑", text: "Королева" },
+      { emoji: "💖", text: "Твоя любовь" },
+      { emoji: "😻", text: "Кошечка" },
+      { emoji: "✨", text: "Богиня" },
+      { emoji: "🌸", text: "Красотка" },
+      { emoji: "💋", text: "Твоя девочка" }
+    ];
+
+    function startCheck() {
+      document.getElementById("spinner").style.display = "block";
+      setTimeout(() => {
+        document.getElementById("step-1").style.display = "none";
+        document.getElementById("step-2").style.display = "block";
+renderGrid(1);
+}, 900);
+}
+function renderGrid(stage) {
+currentStage = stage;
+attempts = 0;
+const grid = document.getElementById("grid");
+const errorMsg = document.getElementById("error-msg");
+errorMsg.textContent = "";
+grid.innerHTML = "";
+if (stage === 1) {
+reasons.forEach((item, idx) => {
+const tile = document.createElement("div");
+tile.className = "tile";
+tile.dataset.index = idx;
+tile.innerHTML = <div class="check-badge">✓</div> <div class="tile-emoji">${item.emoji}</div> <div class="tile-text">${item.text}</div>;
+tile.onclick = () => tile.classList.toggle("selected");
+grid.appendChild(tile);
+});
+} else {
+document.getElementById("modal-header").classList.add("pink");
+document.getElementById("btn-verify").classList.add("pink");
+document.getElementById("task-sub-top").textContent = "Финальный тест на вкус:";
+document.getElementById("task-title").textContent = "Выберите самую красивую девушку в мире";
+document.getElementById("task-sub-bottom").textContent = "Будь очень внимателен 👀";
+for (let i = 0; i < 9; i++) {
+const tile = document.createElement("div");
+tile.className = "tile pink-border";
+if (photoUrls[i]) {
+tile.innerHTML = <div class="check-badge">❤</div><img src="${photoUrls[i]}" alt="Я">;
+} else {
+tile.innerHTML = <div class="check-badge">❤</div> <div class="tile-emoji">${queenTiles[i].emoji}</div> <div class="tile-text">${queenTiles[i].text}</div>;
+}
+tile.onclick = () => tile.classList.toggle("selected");
+grid.appendChild(tile);
+}
+}
+}
+function triggerError(text) {
+const modal = document.getElementById("step-2");
+const errorMsg = document.getElementById("error-msg");
+errorMsg.textContent = text;
+modal.classList.remove("shake");
+void modal.offsetWidth;
+modal.classList.add("shake");
+}
+function verifyStep() {
+const selectedCount = document.querySelectorAll(".tile.selected").length;
+attempts++;
+if (currentStage === 1) {
+if (selectedCount === 0) {
+triggerError("В смысле ни одной?! Подумай ещё раз 😡");
+} else if (selectedCount < 9) {
+triggerError(Всего ${selectedCount} из 9?! Подозрительно мало. Выбери ВСЕ! 😤);
+} else {
+renderGrid(2);
+}
+} else if (currentStage === 2) {
+if (selectedCount === 0) {
+triggerError("Ошибка доступа: обнаружено отсутствие вкуса! Выбери! 🤬");
+} else if (selectedCount < 9) {
+triggerError(Ты пропустил ещё ${9 - selectedCount} фото! Я красивая везде 👑);
+} else {
+document.getElementById("step-2").style.display = "none";
+document.getElementById("step-final").style.display = "block";
+document.body.classList.add("love-mode");
+spawnHearts(35);
+}
+}
+}
+function spawnHearts(count = 20) {
+const emojis = ["❤️", "💖", "💕", "🥰", "💋", "👑"];
+for (let i = 0; i < count; i++) {
+setTimeout(() => {
+const h = document.createElement("div");
+h.className = "heart";
+h.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+h.style.left = Math.random() * 100 + "vw";
+h.style.fontSize = (Math.random() * 18 + 18) + "px";
+const dur = Math.random() * 2 + 2.5;
+h.style.animationDuration = dur + "s";
+document.body.appendChild(h);
+setTimeout(() => h.remove(), dur * 1000);
+}, i * 70);
+}
+}
